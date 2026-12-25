@@ -13,7 +13,8 @@ export type ToolCall = {
 
 /** Time left, in milliseconds. The range aims to hold the truth 80% of the time. */
 export type Estimate = {
-  basis: 'tasks' | 'history'
+  /** This prompt's own steps, past prompts, or built-in guesses while both are too few. */
+  basis: 'tasks' | 'history' | 'guess'
   low: number
   mid: number
   high: number
