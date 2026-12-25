@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="292" viewBox="0 0 640 292" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16">
+  <rect width="640" height="292" rx="18" fill="#1A1A1A"/>
+  <g transform="translate(24 24)">
+    <rect width="592" height="52" rx="12" fill="#262626"/>
+    <g transform="translate(18 14) scale(1.2)" fill="none" stroke-width="3">
+      <circle cx="10" cy="10" r="8" stroke="#8A8A8A" stroke-opacity="0.3"/>
+      <circle cx="10" cy="10" r="8" stroke="#D97757" stroke-linecap="round" stroke-dasharray="1.01 50.27" transform="rotate(-90 10 10)"/>
+    </g>
+    <text x="54" y="32" fill="#B5B5B0">12s · 0/6 steps · roughly 2m–35m left</text>
+  </g>
+  <g transform="translate(24 88)">
+    <rect width="592" height="52" rx="12" fill="#262626"/>
+    <g transform="translate(18 14) scale(1.2)" fill="none" stroke-width="3">
+      <circle cx="10" cy="10" r="8" stroke="#8A8A8A" stroke-opacity="0.3"/>
+      <circle cx="10" cy="10" r="8" stroke="#D97757" stroke-linecap="round" stroke-dasharray="15.08 50.27" transform="rotate(-90 10 10)"/>
+    </g>
+    <text x="54" y="32" fill="#B5B5B0">3m 34s · 1/6 steps · 3m–25m left</text>
+  </g>
+  <g transform="translate(24 152)">
+    <rect width="592" height="52" rx="12" fill="#262626"/>
+    <g transform="translate(18 14) scale(1.2)" fill="none" stroke-width="3">
+      <circle cx="10" cy="10" r="8" stroke="#8A8A8A" stroke-opacity="0.3"/>
+      <circle cx="10" cy="10" r="8" stroke="#D97757" stroke-linecap="round" stroke-dasharray="34.18 50.27" transform="rotate(-90 10 10)"/>
+    </g>
+    <text x="54" y="32" fill="#B5B5B0">17m 36s · 4/6 steps · 3m–21m left</text>
+  </g>
+  <g transform="translate(24 216)">
+    <rect width="592" height="52" rx="12" fill="#262626"/>
+    <g transform="translate(18 14) scale(1.2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="8" stroke="#3FA66B" stroke-width="3"/>
+      <path d="M6.8 10.2l2.2 2.2 4.2-4.6" stroke="#3FA66B" stroke-width="1.8"/>
+    </g>
+    <text x="54" y="32" fill="#B5B5B0">done in 26m 30s · 6/6 steps</text>
+  </g>
+</svg>
