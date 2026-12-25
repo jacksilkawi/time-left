@@ -299,6 +299,44 @@ test('a prompt finished in another session at the same moment is kept', async ($
   expect(rows(HISTORY).map(row => row.run)).toEqual(['theirs', `s1:${START}`])
 })
 
+test('the stats command skips damaged history lines', async ($, on) => {
+  const row = {
+    run: 'a',
+    endedAt: '2025-12-31T00:00:00.000Z',
+    durationMs: 2 * MINUTE,
+    tools: 3,
+    tasksDone: 1,
+  }
+  world(on, { [HISTORY]: `{"run":"cut o\n{"run":"theirs"}\n${JSON.stringify(row)}\n` })
+  await begin($)
+  const { text } = await $.command.run({
+    command: 'time-left-stats',
+    args: '',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+
+  expect(text).toContain('Claude worked 2m 00s on 1 prompt\n')
+})
+
+const QUIET = { options: { circle: false, showAfterSeconds: 10 } }
+
+test('the settings hide the circle and quick prompts', QUIET, async ($, on) => {
+  const { clock, rows } = world(on)
+  on('classic.Stop', () => ({}))
+  drawText(on)
+  await begin($)
+  await prompt($)
+  await clock.advance(9000)
+  expect(await statusLine($, 'my status')).toBe('my status')
+  await clock.advance(1000)
+  expect(await statusLine($, null)).toBe('10s · roughly 25s–2m left')
+
+  await stop($)
+  // The first estimate that counts is the first one that was on screen.
+  expect(rows(ESTIMATES).map(row => row.elapsed)).toEqual([10_000])
+})
+
 test('session logs older than 30 days are removed, the history is not', async ($, on) => {
   const old = '/home/me/.claude/time-left/sessions/old.json'
   const { clock, files } = world(on, { [old]: '{}', [HISTORY]: '{"durationMs":1}\n' })
