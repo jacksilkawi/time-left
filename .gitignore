@@ -1,0 +1,9 @@
+# Written by Claude Code when it loads the plugin
+.claude-plugin/types/
+
+# Written by operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+
+*.log
