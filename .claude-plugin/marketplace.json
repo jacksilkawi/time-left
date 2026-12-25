@@ -1,0 +1,12 @@
+{
+  "name": "jacksilkawi",
+  "owner": { "name": "jacksilkawi" },
+  "description": "Claude Code plugins by jacksilkawi",
+  "plugins": [
+    {
+      "name": "time-left",
+      "source": "./",
+      "description": "Shows elapsed time, steps done and an estimated time left while Claude works, and tracks how accurate the estimates are. Everything stays on your computer."
+    }
+  ]
+}

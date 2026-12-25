@@ -1,0 +1,13 @@
+{
+  "name": "time-left",
+  "displayName": "Time Left",
+  "version": "0.1.0",
+  "description": "Shows elapsed time, steps done and an estimated time left while Claude works, and tracks how accurate the estimates are. Everything stays on your computer.",
+  "author": { "name": "jacksilkawi" },
+  "homepage": "https://github.com/jacksilkawi/time-left",
+  "repository": "https://github.com/jacksilkawi/time-left",
+  "license": "MIT",
+  "keywords": ["status line", "estimate", "progress", "timer"],
+  "engines": { "claude-code": ">=2.1.355" },
+  "types": "./types/index.d.ts"
+}
