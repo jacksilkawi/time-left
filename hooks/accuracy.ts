@@ -57,5 +57,6 @@ export const report = (rows: Scored[]): string => {
     'How accurate time-left has been',
     section('From the task list', rows.filter(row => row.basis === 'tasks')),
     section('From past prompts', rows.filter(row => row.basis === 'history')),
+    section('First guesses', rows.filter(row => row.basis === 'guess')),
   ].join('\n\n')
 }

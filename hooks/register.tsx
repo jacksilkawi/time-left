@@ -3,7 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { report } from './accuracy'
 import { describe, estimate } from './estimate'
-import { pruneSessions, readDurations, readScored, recordRun, writeSession } from './files'
+import type { Past } from './estimate'
+import { pruneSessions, readPast, readScored, recordRun, writeSession } from './files'
+import { ring, ringGlyph, ringSvg, ringText } from './ring'
+import type { Ring } from './ring'
 import { endRun, startRun, withTool } from './run'
 import type { ToolResult } from './run'
 
@@ -16,13 +19,13 @@ const current = atom({ plugin: 'time-left', key: 'run' } as const, null)
 const waiting = atom({ plugin: 'time-left', key: 'waiting' } as const, null)
 
 /** How long past prompts took, read again as each turn starts. */
-let durations: Promise<number[]> | undefined
+let past: Promise<Past> | undefined
 let saving: Promise<void> = Promise.resolve()
 
-function pastDurations($: EngineInterface): Promise<number[]> {
-  durations ??= readDurations($)
+function knownPast($: EngineInterface): Promise<Past> {
+  past ??= readPast($)
 
-  return durations
+  return past
 }
 
 async function saveNow($: EngineInterface): Promise<void> {
@@ -46,7 +49,7 @@ async function tick($: EngineInterface): Promise<void> {
   const last = run.samples.at(-1)
 
   if (last === undefined || elapsed - last.elapsed >= SAMPLE_MS) {
-    const found = estimate(run, now, await pastDurations($))
+    const found = estimate(run, now, await knownPast($))
     if (found) {
       await update($, current, latest =>
         latest?.turnId === run.turnId && latest.endedAt === null
@@ -58,10 +61,18 @@ async function tick($: EngineInterface): Promise<void> {
   $.ui.invalidate('ui.render')
 }
 
-async function draw($: EngineInterface): Promise<string | null> {
-  const run = await read($, current)
+type Drawing = { line: string; ring: Ring; seconds: number }
 
-  return run && describe(run, await $.clock.now(), await pastDurations($))
+async function draw($: EngineInterface): Promise<Drawing | null> {
+  const run = await read($, current)
+  if (run === null) return null
+  const [now, known] = [await $.clock.now(), await knownPast($)]
+
+  return {
+    line: describe(run, now, known),
+    ring: ring(run, now, known),
+    seconds: Math.floor((now - run.startedAt) / 1000),
+  }
 }
 
 async function logTool($: EngineInterface, call: ToolResult): Promise<void> {
@@ -113,7 +124,7 @@ export const register: Register = on => {
     const submitted = e.text === '' ? null : await read($, waiting)
     const from = submitted ?? { startedAt: await $.clock.now(), promptChars: e.text.length }
     const sessionId = await $.session.id()
-    durations = undefined
+    past = undefined
     await update($, current, previous => startRun(previous, sessionId, e.turnId, from))
     await update($, waiting, () => null)
     await save($)
@@ -179,8 +190,9 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const line = await draw($)
-    if (line === null || e.props.maxRows === 0) return next(e)
+    const drawing = await draw($)
+    if (drawing === null || e.props.maxRows === 0) return next(e)
+    const line = `${ringGlyph(drawing.ring, drawing.seconds)} ${drawing.line}`
     const text = beside(e.props.text, line, e.props.maxRows)
 
     return next({ ...e, props: { ...e.props, text } })
@@ -188,14 +200,23 @@ export const register: Register = on => {
 
   // Only the terminal has a status line; elsewhere the line goes above the prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const line = e.surface === 'terminal' || e.props.hasSurvey ? null : await draw($)
-    if (line === null) return next(e)
-    const { Text } = $.ui.resolve(e)
+    if (e.surface === 'terminal' || e.props.hasSurvey) return next(e)
+    const drawing = await draw($)
+    if (drawing === null) return next(e)
+    const { Box, Svg, Text } = $.ui.resolve(e)
 
     return (
-      <Text dimColor tabular>
-        {line}
-      </Text>
+      <Box flexDirection="row" alignItems="center" gap={1}>
+        <Svg
+          source={ringSvg(drawing.ring, drawing.seconds)}
+          alt={ringText(drawing.ring)}
+          width={20}
+          height={20}
+        />
+        <Text dimColor tabular>
+          {drawing.line}
+        </Text>
+      </Box>
     )
   })
 

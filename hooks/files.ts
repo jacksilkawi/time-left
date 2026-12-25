@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Run } from '../types'
 import type { Scored } from './accuracy'
+import type { Past } from './estimate'
 import { progress } from './run'
 
 /** Enough for years of prompts, and well under the 4 MiB one read may return. */
@@ -64,9 +65,14 @@ async function appendRows($: EngineInterface, name: string, rows: object[]): Pro
   throw new Error(`${name} kept changing; this prompt was not recorded`)
 }
 
-/** Durations of finished prompts, from every session. */
-export async function readDurations($: EngineInterface): Promise<number[]> {
-  return (await readRows<HistoryRow>($, 'history.jsonl')).map(row => row.durationMs)
+/** How long finished prompts and their steps took, from every session. */
+export async function readPast($: EngineInterface): Promise<Past> {
+  const rows = await readRows<HistoryRow>($, 'history.jsonl')
+
+  return {
+    prompts: rows.map(row => row.durationMs),
+    steps: rows.filter(row => row.tasksDone > 0).map(row => row.durationMs / row.tasksDone),
+  }
 }
 
 export async function readScored($: EngineInterface): Promise<Scored[]> {
