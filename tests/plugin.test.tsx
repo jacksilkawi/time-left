@@ -163,11 +163,13 @@ test('the line ticks every second and keeps an existing status line', async ($, 
 
   await prompt($)
   await clock.advance(7000)
-  expect(await statusLine($, 'my status')).toBe('my status\n7s · estimating...')
+  expect(await statusLine($, 'my status')).toBe('my status\n◒ 7s · roughly 30s–2m left')
   await clock.advance(1000)
-  expect(await statusLine($, null)).toBe('8s · estimating...')
+  expect(await statusLine($, null)).toBe('◐ 8s · roughly 25s–2m left')
   // With one row to use, it goes after the existing text instead of under it.
-  expect(await statusLine($, 'my status', 1)).toBe('my status<reset> · 8s · estimating...')
+  expect(await statusLine($, 'my status', 1)).toBe(
+    'my status<reset> · ◐ 8s · roughly 25s–2m left',
+  )
 })
 
 test('a drawing on screen is redrawn each second', async ($, on) => {
@@ -191,9 +193,13 @@ test('a drawing on screen is redrawn each second', async ($, on) => {
   })
 
   await clock.advance(1000)
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('1s · estimating...')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('1s · roughly 35s–2m left')
+  expect((await ui.find({ type: 'Svg' }))?.props.alt).toBe('Working')
   await clock.advance(1000)
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('2s · estimating...')
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('2s · roughly 35s–2m left')
+  await todos($, 'in_progress', 'pending')
+  await clock.advance(1000)
+  expect((await ui.find({ type: 'Svg' }))?.props.alt).toBe('About 2% done')
   await ui.unmount()
 })
 
@@ -211,11 +217,11 @@ test('each estimate is scored against what really happened', async ($, on) => {
   await stop($)
 
   const scored = rows(ESTIMATES)
-  expect(scored.length >= 2).toBe(true)
+  expect(scored.map(row => row.basis)).toEqual(['guess', 'guess', 'tasks', 'tasks', 'tasks', 'tasks'])
   for (const row of scored) {
-    expect(row.basis).toBe('tasks')
-    expect(row.mid).toBe(MINUTE)
     expect(row.actual).toBe(3 * MINUTE - row.elapsed)
+    // Every step took a minute, so once one is done the estimate is exact.
+    if (row.basis === 'tasks') expect(row.mid).toBe(row.actual)
   }
 
   const origin = { kind: 'composer' } as const
@@ -226,7 +232,8 @@ test('each estimate is scored against what really happened', async ($, on) => {
     origin,
     presentation,
   })
-  expect(text).toContain('From the task list (1 prompt')
+  expect(text).toContain('From the task list (1 prompt, 4 estimates)')
+  expect(text).toContain('First guesses (1 prompt, 2 estimates)')
 })
 
 test('Esc stops the clock and records nothing', async ($, on) => {
@@ -244,7 +251,7 @@ test('Esc stops the clock and records nothing', async ($, on) => {
   })
   await clock.advance(MINUTE)
 
-  expect(await statusLine($, null)).toBe('stopped after 5s')
+  expect(await statusLine($, null)).toBe('○ stopped after 5s')
   expect(rows(HISTORY)).toEqual([])
 })
 
@@ -291,6 +298,7 @@ test('a prompt finished in another session at the same moment is kept', async ($
   expect(rivals.size).toBe(0)
   expect(rows(HISTORY).map(row => row.run)).toEqual(['theirs', `s1:${START}`])
 })
+
 test('session logs older than 30 days are removed, the history is not', async ($, on) => {
   const old = '/home/me/.claude/time-left/sessions/old.json'
   const { clock, files } = world(on, { [old]: '{}', [HISTORY]: '{"durationMs":1}\n' })

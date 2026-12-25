@@ -4,6 +4,8 @@ import { describe, estimate, exact, rough } from '../hooks/estimate'
 import { endRun, progress, startRun, withTool } from '../hooks/run'
 import type { Run, TaskStatus } from '../types'
 
+const NONE = { prompts: [], steps: [] }
+
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 
@@ -21,7 +23,7 @@ group('estimate from the task list', () => {
     let run = todos(fresh(), 0, 'in_progress', 'pending', 'pending', 'pending', 'pending')
     run = todos(run, 2 * MINUTE, 'completed', 'in_progress', 'pending', 'pending', 'pending')
     run = todos(run, 6 * MINUTE, 'completed', 'completed', 'in_progress', 'pending', 'pending')
-    const found = estimate(run, 6 * MINUTE, [])
+    const found = estimate(run, 6 * MINUTE, NONE)
 
     // Two tasks took 2 and 4 minutes: 3 on average, with 3 left.
     expect(found?.basis).toBe('tasks')
@@ -29,26 +31,50 @@ group('estimate from the task list', () => {
     expect(found!.low < found!.mid && found!.mid < found!.high).toBe(true)
   })
 
-  test('says nothing until two tasks have finished', () => {
+  test('starts at once from a built-in guess, then uses the first finished step', () => {
     let run = todos(fresh(), 0, 'in_progress', 'pending', 'pending')
-    expect(estimate(run, MINUTE, [])).toBeNull()
+    expect(estimate(run, 0, NONE)).toMatchObject({ basis: 'guess', mid: 3 * 90 * SECOND })
+    expect(describe(run, SECOND, NONE)).toBe('1s · 0/3 steps · roughly 1m–18m left')
+
     run = todos(run, MINUTE, 'completed', 'in_progress', 'pending')
-    expect(estimate(run, MINUTE, [])).toBeNull()
+    expect(estimate(run, MINUTE, NONE)).toMatchObject({ basis: 'tasks', mid: 2 * MINUTE })
   })
 
-  test('ignores past prompts while there is a task list', () => {
+  test('prefers the usual step of past prompts to the built-in guess', () => {
     const run = todos(fresh(), 0, 'in_progress', 'pending')
-    const past = Array<number>(20).fill(10 * MINUTE)
+    const past = { prompts: [], steps: [2, 4, 30].map(minutes => minutes * MINUTE) }
 
-    expect(estimate(run, MINUTE, past)).toBeNull()
-    expect(describe(run, MINUTE, past)).toBe('1m 00s · 0/2 steps · estimating...')
+    expect(estimate(run, 0, past)).toMatchObject({ basis: 'history', mid: 8 * MINUTE })
+  })
+
+  test('counts down during a step, and grows when a step overruns', () => {
+    let run = todos(fresh(), 0, 'in_progress', 'pending', 'pending')
+    run = todos(run, MINUTE, 'completed', 'in_progress', 'pending')
+    const mid = (spent: number) => estimate(run, MINUTE + spent, NONE)?.mid
+
+    expect(mid(30 * SECOND)).toBe(90 * SECOND)
+    // Three minutes in, steps average two minutes, and this one needs half as long again.
+    expect(mid(3 * MINUTE)).toBe(3.5 * MINUTE)
+  })
+
+  test('narrows as steps finish', () => {
+    const width = (done: number) => {
+      const statuses = (finished: number) =>
+        Array.from({ length: 6 }, (_, i): TaskStatus => (i < finished ? 'completed' : 'pending'))
+      let run = todos(fresh(), 0, ...statuses(0))
+      for (let i = 1; i <= done; i += 1) run = todos(run, i * MINUTE, ...statuses(i))
+      const { low, high } = estimate(run, done * MINUTE, NONE)!
+      return high / low
+    }
+
+    expect(width(0) > width(1) && width(1) > width(2) && width(2) > width(3)).toBe(true)
   })
 
   test('is wider when finished tasks took uneven times', () => {
     const after = (first: number) => {
       let run = todos(fresh(), 0, 'in_progress', 'pending', 'pending')
       run = todos(run, first, 'completed', 'in_progress', 'pending')
-      return estimate(todos(run, 4 * MINUTE, 'completed', 'completed', 'in_progress'), 0, [])!
+      return estimate(todos(run, 4 * MINUTE, 'completed', 'completed', 'in_progress'), 0, NONE)!
     }
     const [even, uneven] = [after(2 * MINUTE), after(MINUTE)]
 
@@ -61,7 +87,7 @@ group('estimate from the task list', () => {
   test('does not time tasks that were finished when the list appeared', () => {
     let run = todos(fresh(), MINUTE, 'completed', 'completed', 'in_progress', 'pending')
     expect(progress(run)).toEqual({ done: 2, total: 4 })
-    expect(estimate(run, 2 * MINUTE, [])).toBeNull()
+    expect(estimate(run, 2 * MINUTE, NONE)?.basis).toBe('guess')
     run = todos(run, 2 * MINUTE, 'completed', 'completed', 'completed', 'in_progress')
     expect(run.finishedAt).toEqual([2 * MINUTE])
   })
@@ -70,19 +96,19 @@ group('estimate from the task list', () => {
     let run = todos(fresh(), 0, 'in_progress', 'pending', 'pending')
     run = todos(run, 4 * MINUTE, 'completed', 'completed', 'in_progress')
 
-    expect(estimate(run, 4 * MINUTE, [])?.mid).toBe(2 * MINUTE)
+    expect(estimate(run, 4 * MINUTE, NONE)?.mid).toBe(2 * MINUTE)
   })
 
   test('says it is finishing up once every step is done', () => {
     let run = todos(fresh(), 0, 'in_progress')
     run = todos(run, MINUTE, 'completed')
 
-    expect(describe(run, 65 * SECOND, [])).toBe('1m 05s · 1/1 steps · finishing up')
+    expect(describe(run, 65 * SECOND, NONE)).toBe('1m 05s · 1/1 steps · finishing up')
   })
 })
 
 group('estimate from past prompts', () => {
-  const past = [1, 2, 3, 10, 20, 30, 40, 50].map(minutes => minutes * MINUTE)
+  const past = { ...NONE, prompts: [1, 2, 3, 10, 20, 30, 40, 50].map(m => m * MINUTE) }
 
   test('uses only prompts that ran at least as long as this one has', () => {
     const found = estimate(fresh(), 10 * MINUTE, past)
@@ -94,9 +120,10 @@ group('estimate from past prompts', () => {
     expect(found?.high).toBe(36 * MINUTE)
   })
 
-  test('says nothing with fewer than five such prompts', () => {
-    expect(estimate(fresh(), 11 * MINUTE, past)).toBeNull()
-    expect(describe(fresh(), 11 * MINUTE, past)).toBe('11m 00s · estimating...')
+  test('mixes in built-in guesses with fewer than five such prompts, and says so', () => {
+    expect(estimate(fresh(), 11 * MINUTE, past)?.basis).toBe('guess')
+    expect(describe(fresh(), 11 * MINUTE, past)).toBe('11m 00s · roughly 3m–39m left')
+    expect(describe(fresh(), SECOND, NONE)).toBe('1s · roughly 35s–2m left')
   })
 })
 
@@ -170,7 +197,7 @@ group('wording', () => {
 
   test('a range shows both ends, or one when they agree or the low end is nothing', () => {
     const at = (...minutes: number[]) =>
-      describe(fresh(), 0, minutes.map(value => value * MINUTE))
+      describe(fresh(), 0, { ...NONE, prompts: minutes.map(value => value * MINUTE) })
 
     expect(at(5, 5, 5, 5, 5)).toBe('0s · ~5m left')
     expect(at(10, 20, 30, 40, 50)).toBe('0s · 14m–46m left')
