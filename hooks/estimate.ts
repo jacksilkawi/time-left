@@ -117,6 +117,8 @@ export const estimate = (run: Run, now: number, past: Past): Estimate | null => 
   return steps.done === steps.total ? null : fromTasks(run, now, steps.total - steps.done, past)
 }
 
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+
 /** Exact to the second: `45s`, `3m 05s`, `1h 02m 05s`. */
 export const exact = (ms: number): string => {
   const seconds = Math.max(0, Math.floor(ms / 1000))

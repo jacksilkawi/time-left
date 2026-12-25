@@ -6,21 +6,12 @@ import type { Run } from '../types'
 import type { Scored } from './accuracy'
 import type { Past } from './estimate'
 import { progress } from './run'
+import type { HistoryRow } from './stats'
 
 /** Enough for years of prompts, and well under the 4 MiB one read may return. */
 const MAX_ROWS = 10_000
 const MAX_ATTEMPTS = 10
 const SESSION_LOG_DAYS = 30
-
-type HistoryRow = {
-  run: string
-  endedAt: string
-  durationMs: number
-  promptChars: number
-  tools: number
-  tasksDone: number
-  tasksTotal: number
-}
 
 async function folder($: EngineInterface): Promise<string> {
   const config = await $.env.get('CLAUDE_CONFIG_DIR')
@@ -65,9 +56,14 @@ async function appendRows($: EngineInterface, name: string, rows: object[]): Pro
   throw new Error(`${name} kept changing; this prompt was not recorded`)
 }
 
+/** Every finished prompt, oldest first, leaving out rows that hold no duration. */
+export async function readHistory($: EngineInterface): Promise<HistoryRow[]> {
+  return (await readRows<HistoryRow>($, 'history.jsonl')).filter(row => row.durationMs >= 0)
+}
+
 /** How long finished prompts and their steps took, from every session. */
 export async function readPast($: EngineInterface): Promise<Past> {
-  const rows = await readRows<HistoryRow>($, 'history.jsonl')
+  const rows = await readHistory($)
 
   return {
     prompts: rows.map(row => row.durationMs),

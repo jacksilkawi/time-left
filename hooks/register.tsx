@@ -4,13 +4,22 @@ import type { EngineInterface, Register } from 'claude-code'
 import { report } from './accuracy'
 import { describe, estimate } from './estimate'
 import type { Past } from './estimate'
-import { pruneSessions, readPast, readScored, recordRun, writeSession } from './files'
+import {
+  pruneSessions,
+  readHistory,
+  readPast,
+  readScored,
+  recordRun,
+  writeSession,
+} from './files'
 import { ring, ringGlyph, ringSvg, ringText } from './ring'
 import type { Ring } from './ring'
 import { endRun, startRun, withTool } from './run'
 import type { ToolResult } from './run'
+import { stats } from './stats'
 
-const COMMAND = 'time-left-accuracy'
+const STATS = 'time-left-stats'
+const ACCURACY = 'time-left-accuracy'
 const REFRESH_MS = 1000
 /** The line changes every second; one estimate per half minute gets scored. */
 const SAMPLE_MS = 30_000
@@ -40,12 +49,14 @@ function save($: EngineInterface): Promise<void> {
   return saving
 }
 
-async function tick($: EngineInterface): Promise<void> {
+async function tick($: EngineInterface, hiddenMs: number): Promise<void> {
   const run = await read($, current)
   if (run === null || run.endedAt !== null) return
 
   const now = await $.clock.now()
   const elapsed = now - run.startedAt
+  // An estimate nobody saw is not scored.
+  if (elapsed < hiddenMs) return
   const last = run.samples.at(-1)
 
   if (last === undefined || elapsed - last.elapsed >= SAMPLE_MS) {
@@ -63,10 +74,13 @@ async function tick($: EngineInterface): Promise<void> {
 
 type Drawing = { line: string; ring: Ring; seconds: number }
 
-async function draw($: EngineInterface): Promise<Drawing | null> {
+/** What to show, or nothing before the first prompt and while a prompt is too young. */
+async function draw($: EngineInterface, hiddenMs: number): Promise<Drawing | null> {
   const run = await read($, current)
   if (run === null) return null
-  const [now, known] = [await $.clock.now(), await knownPast($)]
+  const now = await $.clock.now()
+  if ((run.endedAt ?? now) - run.startedAt < hiddenMs) return null
+  const known = await knownPast($)
 
   return {
     line: describe(run, now, known),
@@ -94,14 +108,22 @@ function beside(existing: string | null, line: string, maxRows: number): string 
   return rows < maxRows ? `${existing}\n${line}` : `${existing}\u001b[0m · ${line}`
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const hasCircle = options.circle !== false
+  const hiddenMs = Math.max(0, Number(options.showAfterSeconds) || 0) * 1000
+
   on('session.start', async ($, e, next) => {
     await $.command.register({
-      name: COMMAND,
+      name: STATS,
+      description: 'Show how long Claude has worked for you, this week and in total',
+      immediate: true,
+    })
+    await $.command.register({
+      name: ACCURACY,
       description: 'Show how accurate the time-left estimates have been',
       immediate: true,
     })
-    $.clock.every(REFRESH_MS, () => tick($))
+    $.clock.every(REFRESH_MS, () => tick($, hiddenMs))
     await pruneSessions($)
 
     return next(e)
@@ -190,9 +212,10 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const drawing = await draw($)
+    const drawing = await draw($, hiddenMs)
     if (drawing === null || e.props.maxRows === 0) return next(e)
-    const line = `${ringGlyph(drawing.ring, drawing.seconds)} ${drawing.line}`
+    const circle = hasCircle ? `${ringGlyph(drawing.ring, drawing.seconds)} ` : ''
+    const line = `${circle}${drawing.line}`
     const text = beside(e.props.text, line, e.props.maxRows)
 
     return next({ ...e, props: { ...e.props, text } })
@@ -201,18 +224,20 @@ export const register: Register = on => {
   // Only the terminal has a status line; elsewhere the line goes above the prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.surface === 'terminal' || e.props.hasSurvey) return next(e)
-    const drawing = await draw($)
+    const drawing = await draw($, hiddenMs)
     if (drawing === null) return next(e)
     const { Box, Svg, Text } = $.ui.resolve(e)
 
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
-        <Svg
-          source={ringSvg(drawing.ring, drawing.seconds)}
-          alt={ringText(drawing.ring)}
-          width={20}
-          height={20}
-        />
+        {hasCircle && (
+          <Svg
+            source={ringSvg(drawing.ring, drawing.seconds)}
+            alt={ringText(drawing.ring)}
+            width={20}
+            height={20}
+          />
+        )}
         <Text dimColor tabular>
           {drawing.line}
         </Text>
@@ -220,7 +245,12 @@ export const register: Register = on => {
     )
   })
 
-  on('command.run', { command: COMMAND }, async $ => ({
+  on('command.run', { command: STATS }, async $ => ({
+    text: stats(await readHistory($), await $.clock.now()),
+    isTextDisplayOnly: true,
+  }))
+
+  on('command.run', { command: ACCURACY }, async $ => ({
     text: report(await readScored($)),
     isTextDisplayOnly: true,
   }))

@@ -1,5 +1,5 @@
 import type { Estimate } from '../types'
-import { exact, quantile } from './estimate'
+import { exact, plural, quantile } from './estimate'
 
 /** One recorded estimate beside what really happened. Times in milliseconds. */
 export type Scored = Estimate & { run: string; elapsed: number; actual: number }
@@ -24,8 +24,6 @@ const scorePrompts = (rows: Scored[]): PromptScore[] => {
     bias: average(samples.map(s => s.mid - s.actual)),
   }))
 }
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 const section = (title: string, rows: Scored[]): string => {
   if (rows.length === 0) {
