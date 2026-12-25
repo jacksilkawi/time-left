@@ -1,7 +1,7 @@
 {
   "name": "time-left",
   "displayName": "Time Left",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows elapsed time, steps done and an estimated time left while Claude works, and tracks how accurate the estimates are. Everything stays on your computer.",
   "author": { "name": "jacksilkawi" },
   "homepage": "https://github.com/jacksilkawi/time-left",
