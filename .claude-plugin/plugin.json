@@ -1,7 +1,7 @@
 {
   "name": "time-left",
   "displayName": "Time Left",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Shows elapsed time, steps done and an estimated time left while Claude works, and tracks how accurate the estimates are. Everything stays on your computer.",
   "author": { "name": "jacksilkawi" },
   "homepage": "https://github.com/jacksilkawi/time-left",
@@ -9,5 +9,19 @@
   "license": "MIT",
   "keywords": ["status line", "estimate", "progress", "timer"],
   "engines": { "claude-code": ">=2.1.355" },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "circle": {
+      "type": "boolean",
+      "title": "Show the circle",
+      "description": "Draw the progress circle beside the time.",
+      "default": true
+    },
+    "showAfterSeconds": {
+      "type": "number",
+      "title": "Hide on quick prompts",
+      "description": "Show the line only once a prompt has run this many seconds. 0 shows it right away.",
+      "default": 0
+    }
+  }
 }
