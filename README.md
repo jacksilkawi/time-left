@@ -1,36 +1,47 @@
 # Time Left
 
-A Claude Code plugin that shows how long Claude has been working on your prompt, how many steps are done, and roughly how long is left:
+**Know how long Claude will take.** Time Left is a plugin for Claude Code that shows how long Claude has been working on your prompt, how many steps are done, and roughly how long is left. You can tell whether to wait or go and get a coffee.
 
-```
-◔ 3m 34s · 1/6 steps · 3m–24m left
-```
+![Four moments of one 26-minute prompt: a rough first guess, two later estimates with a circle that fills, and a green check when done](docs/preview.svg)
 
-The line updates every second, and the circle fills as the prompt gets closer to done. In the terminal it is in the status line, under your own status line if you have one. The desktop app and VS Code have no status line, so there it sits above the prompt box.
-
-It then checks each estimate against what really happened, so you can see how far to trust it.
+- **Live.** It updates every second, with an estimate from the start.
+- **Honest.** It shows a range, says `roughly` when it is guessing, and checks its estimates against what really happened.
+- **Private.** Everything stays on your computer. No account, no tracking, no network calls.
+- **Free and open source.**
 
 ## Install
 
-Needs Claude Code 2.1.355 or later. The two commands below also need [Git](https://git-scm.com/downloads).
+You need Claude Code 2.1.355 or later, and [Git](https://git-scm.com/downloads).
 
-In a terminal session, type this at the Claude Code prompt:
+**In the desktop app:** click **+** next to the prompt box, then **Plugins**, then **Add marketplace**. Enter `jacksilkawi/time-left`, then add the plugin.
+
+**In a terminal session**, type this at the Claude Code prompt:
 
 ```
 /plugin install time-left --marketplace jacksilkawi/time-left
 ```
 
-Or run this in your shell:
+A chat that was already open may need one more step: send `/reload-plugins` in it.
 
-```
-claude plugin install time-left --marketplace jacksilkawi/time-left
-```
+Then send any prompt. In the desktop app and VS Code the line sits above the prompt box. In the terminal it is in the status line, under your own status line if you have one, with a small character in place of the circle.
 
-In the desktop app, click **+** next to the prompt box, then **Plugins**, then **Add marketplace**. Enter `jacksilkawi/time-left`, then add the plugin.
+## Commands
+
+| Command | Shows |
+| --- | --- |
+| `/time-left-stats` | how long Claude has worked for you, this week and in total |
+| `/time-left-accuracy` | how often the real time landed in the range, the typical miss, and whether estimates lean long or short |
+
+## Settings
+
+| Setting | Does | Default |
+| --- | --- | --- |
+| Show the circle | draws the progress circle beside the time | on |
+| Hide on quick prompts | shows the line only once a prompt has run this many seconds | 0, right away |
+
+In the terminal, change them in `/config`.
 
 ## How it estimates
-
-An estimate shows from the first second, and gets better as there is more to go on:
 
 | When | Estimate |
 | --- | --- |
@@ -39,19 +50,15 @@ An estimate shows from the first second, and gets better as there is more to go 
 | No task list | how much longer past prompts took, using only those that ran at least as long as this one has |
 | The same, with fewer than 5 such prompts | mixes in a built-in guess based on how long this prompt has run |
 
-Estimates that rest on a built-in guess say `roughly`. They are wide and can be far off.
+Every estimate is a range that aims to hold the real time about 80% of the time. The range usually narrows as tasks finish, and grows again if one overruns. It assumes tasks are of similar size, and it does not include the final answer Claude writes after the last task.
 
-Every estimate is a range that aims to hold the real time about 80% of the time. The range narrows as tasks finish, and grows again if one overruns. It assumes tasks are of similar size, and it does not include the final answer Claude writes after the last task.
+Estimates that rest on a built-in guess say `roughly`. They are wide and can be far off. As you finish prompts, your own history takes over.
 
 The circle shows the time spent as a share of the time expected. It turns instead while there is nothing to measure by: no task list, and fewer than 5 past prompts to compare with.
 
-## Check the estimates
-
-`/time-left-accuracy` shows how often the real time landed in the range, the typical miss, and whether estimates lean long or short. Built-in guesses are scored separately. One estimate per 30 seconds is scored, when the prompt finishes.
-
 Prompts you stop with Esc, or that end in an API error, are not recorded, because how long they would have taken is unknown.
 
-## What it reads and stores
+## Privacy
 
 The plugin runs inside Claude Code. It makes no network calls, starts no other programs, and changes no settings.
 
@@ -61,9 +68,18 @@ Its files are in `~/.claude/time-left/`, or in `time-left` under `CLAUDE_CONFIG_
 
 | File | Holds | Kept |
 | --- | --- | --- |
-| `history.jsonl` | per prompt: session ID, end time, duration, prompt length, tool count, tasks done and total | newest 10,000 prompts |
-| `estimates.jsonl` | each scored estimate beside the actual time | newest 10,000 estimates |
+| `history.jsonl` | per prompt: session ID, start and end time, duration, prompt length, tool count, tasks done and total | newest 10,000 prompts |
+| `estimates.jsonl` | each scored estimate beside the actual time, one per 30 seconds | newest 10,000 estimates |
 | `sessions/<id>.json` | the latest prompt of a session: start time, prompt length, each tool's name and time, task progress | 30 days |
+
+Delete the folder at any time to start over.
+
+## If something is wrong
+
+- **Nothing shows.** Send `/reload-plugins`, then a new prompt. If that does not help, restart Claude Code.
+- **It never shows steps.** Claude keeps a task list mostly for longer work. Ask it to "keep a task list", and steps and better estimates appear.
+- **The install fails.** Check that `git --version` works in a new terminal window.
+- **Anything else.** [Open an issue](https://github.com/jacksilkawi/time-left/issues) and say what you saw, and whether you use the desktop app, VS Code or the terminal.
 
 ## Uninstall
 
@@ -81,6 +97,8 @@ From a copy of this repository, load the plugin for one session with `claude --p
 claude plugin test .
 claude plugin validate .
 ```
+
+The [changelog](CHANGELOG.md) lists what changed in each version. Time Left is an independent project, not made by Anthropic.
 
 ## License
 
