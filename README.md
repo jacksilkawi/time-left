@@ -12,7 +12,7 @@ It then checks each estimate against what really happened, so you can see how fa
 
 ## Install
 
-Needs Claude Code 2.1.355 or later.
+Needs Claude Code 2.1.355 or later. The two commands below also need [Git](https://git-scm.com/downloads).
 
 In a terminal session, type this at the Claude Code prompt:
 
